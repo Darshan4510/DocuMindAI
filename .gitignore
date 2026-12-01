@@ -1,0 +1,29 @@
+﻿# Build output
+**/bin/
+**/obj/
+
+# Visual Studio
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Runtime databases
+*.db
+*.db-shm
+*.db-wal
+
+# Uploaded documents and temporary files
+/src/DocuMindAI.Web/Storage/Documents/*
+!/src/DocuMindAI.Web/Storage/Documents/.gitkeep
+
+/src/DocuMindAI.Web/Storage/Temp/*
+!/src/DocuMindAI.Web/Storage/Temp/.gitkeep
+
+# Logs
+*.log
+
+# Local secrets
+.env
+.env.*
+!.env.example

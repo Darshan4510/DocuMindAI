@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DocuMindAI.Web/DocuMindAI.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DocuMindAI.Tests/DocuMindAI.Tests.csproj" />
+  </Folder>
+</Solution>
