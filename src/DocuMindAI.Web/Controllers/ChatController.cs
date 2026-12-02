@@ -59,6 +59,7 @@ public sealed class ChatController(
 
         var conversation = await dbContext.ChatConversations
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(item => item.Messages)
             .Include(item => item.ConversationDocuments)
             .SingleOrDefaultAsync(
@@ -231,24 +232,39 @@ public sealed class ChatController(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        IReadOnlyCollection<Guid>? selectedDocumentIds = null;
+
+        if (!conversation.UseAllDocuments)
+        {
+            selectedDocumentIds = conversation.ConversationDocuments
+                .Select(item => item.DocumentId)
+                .Distinct()
+                .ToList();
+
+            if (selectedDocumentIds.Count == 0)
+            {
+                const string message =
+                    "The documents previously selected for this conversation are no longer available. " +
+                    "They may have been deleted. Start a new conversation and select at least one processed document.";
+
+                dbContext.ChatMessages.Add(new ChatMessage
+                {
+                    ConversationId = conversation.Id,
+                    Role = MessageRole.Assistant,
+                    Content = message
+                });
+
+                await dbContext.SaveChangesAsync(cancellationToken);
+
+                return RedirectToAction(nameof(Index), new
+                {
+                    id = conversation.Id
+                });
+            }
+        }
+
         try
         {
-            IReadOnlyCollection<Guid>? selectedDocumentIds = null;
-
-            if (!conversation.UseAllDocuments)
-            {
-                selectedDocumentIds = conversation.ConversationDocuments
-                    .Select(item => item.DocumentId)
-                    .Distinct()
-                    .ToList();
-
-                if (selectedDocumentIds.Count == 0)
-                {
-                    throw new InvalidOperationException(
-                        "This conversation has no selected documents. Start a new conversation and select at least one processed document.");
-                }
-            }
-
             var answer = await ragService.AnswerAsync(
                 userId,
                 question,
@@ -280,24 +296,6 @@ public sealed class ChatController(
             logger.LogInformation(
                 exception,
                 "Chat response unavailable for conversation {ConversationId}.",
-                conversation.Id);
-
-            dbContext.ChatMessages.Add(new ChatMessage
-            {
-                ConversationId = conversation.Id,
-                Role = MessageRole.Assistant,
-                Content = exception.Message
-            });
-
-            await dbContext.SaveChangesAsync(cancellationToken);
-
-            TempData["Error"] = exception.Message;
-        }
-        catch (InvalidOperationException exception)
-        {
-            logger.LogWarning(
-                exception,
-                "Conversation {ConversationId} has an invalid document selection.",
                 conversation.Id);
 
             dbContext.ChatMessages.Add(new ChatMessage
