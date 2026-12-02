@@ -1,0 +1,112 @@
+
+@model SettingsViewModel
+
+@{
+    ViewData["Title"] = "Settings";
+    var maxMb = Model.UploadLimitBytes / (1024 * 1024);
+
+    var statusText = !Model.Ollama.IsReachable
+        ? "Offline"
+        : Model.Ollama.IsReady
+            ? "Ready"
+            : "Model missing";
+
+    var statusClass = Model.Ollama.IsReady
+        ? "processed"
+        : "failed";
+}
+
+<section class="page-heading">
+    <div>
+        <div class="eyebrow">SYSTEM</div>
+        <h1>Local AI settings.</h1>
+        <p>Review the local models and document-processing setup used by this workspace.</p>
+    </div>
+</section>
+
+<section class="settings-grid">
+
+    <article class="panel settings-status">
+        <div class="panel-title">
+            <div>
+                <h2>Ollama connection</h2>
+                <p>The website remains available even when local AI is offline.</p>
+            </div>
+
+            <span class="status-badge @statusClass">
+                @statusText
+            </span>
+        </div>
+
+        <p class="status-message">
+            @Model.Ollama.Message
+        </p>
+
+        @if (!Model.Ollama.IsReady)
+        {
+            <div class="settings-tip">
+                <strong>Check your local models</strong>
+
+                <span>
+                    Run these commands in PowerShell if a model is missing:
+                </span>
+
+                <code>ollama pull llama3.2:3b</code>
+                <code>ollama pull nomic-embed-text</code>
+            </div>
+        }
+    </article>
+
+    <article class="panel">
+        <div class="panel-title">
+            <div>
+                <h2>Configured models</h2>
+                <p>Values are controlled through application configuration and environment overrides.</p>
+            </div>
+        </div>
+
+        <dl class="settings-list">
+            <div>
+                <dt>Chat model</dt>
+                <dd>@Model.ChatModel</dd>
+            </div>
+
+            <div>
+                <dt>Embedding model</dt>
+                <dd>@Model.EmbeddingModel</dd>
+            </div>
+
+            <div>
+                <dt>Embedding dimension</dt>
+                <dd>@Model.EmbeddingDimension</dd>
+            </div>
+        </dl>
+    </article>
+
+    <article class="panel">
+        <div class="panel-title">
+            <div>
+                <h2>Workspace details</h2>
+                <p>Files are stored locally and never served as public static files.</p>
+            </div>
+        </div>
+
+        <dl class="settings-list">
+            <div>
+                <dt>Supported formats</dt>
+                <dd>PDF, DOCX, TXT</dd>
+            </div>
+
+            <div>
+                <dt>Maximum upload</dt>
+                <dd>@maxMb MB</dd>
+            </div>
+
+            <div>
+                <dt>Answering approach</dt>
+                <dd>Local RAG with citations</dd>
+            </div>
+        </dl>
+    </article>
+
+</section>

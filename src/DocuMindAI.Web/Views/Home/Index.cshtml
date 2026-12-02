@@ -1,8 +1,17 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
-}
-
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+@{ ViewData["Title"] = "Private document intelligence"; }
+<section class="landing-hero">
+    <div class="landing-copy">
+        <div class="eyebrow"><span class="status-dot"></span> Your documents, understood locally</div>
+        <h1>Find the answer <span>inside your documents.</span></h1>
+        <p>DocuMind AI securely processes your PDFs, Word files, and notes on your own machine—then gives you grounded answers with clear sources.</p>
+        <div class="d-flex flex-wrap gap-3"><a class="btn btn-primary btn-lg" asp-controller="Account" asp-action="Register">Get started free</a><a class="btn btn-outline-secondary btn-lg" asp-controller="Account" asp-action="Login">Sign in</a></div>
+        <div class="hero-points"><span>✓ Local Ollama inference</span><span>✓ Evidence-based answers</span><span>✓ No cloud AI account</span></div>
+    </div>
+    <div class="hero-visual" aria-label="Example cited answer">
+        <div class="visual-top"><span class="pulse"></span><span>Research workspace</span><span class="ms-auto">Private</span></div>
+        <div class="visual-chat user"><small>You</small><p>What does the policy say about remote work?</p></div>
+        <div class="visual-chat ai"><small>DocuMind AI</small><p>The policy permits hybrid work up to three days each week, subject to manager approval.</p><div class="source-pill">Policy handbook · page 8</div></div>
+        <div class="visual-files"><span>policy.pdf</span><span>✓ Processed</span></div>
+    </div>
+</section>
+<section class="feature-grid"><article><span class="feature-icon">01</span><h2>Upload simply</h2><p>Drop a PDF, DOCX, or TXT file. We securely store it locally and preserve useful page and section context.</p></article><article><span class="feature-icon">02</span><h2>Ask naturally</h2><p>Use everyday language. Relevant passages are retrieved from your own processed documents.</p></article><article><span class="feature-icon">03</span><h2>Verify every answer</h2><p>Source cards show exactly which document and page supported an answer.</p></article></section>

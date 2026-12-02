@@ -1,0 +1,323 @@
+
+@model ChatViewModel
+
+@{
+    ViewData["Title"] = "Ask AI";
+}
+
+<section class="chat-layout">
+    <aside class="chat-sidebar">
+
+        <div class="new-chat-panel">
+            <div class="conversation-heading">NEW CONVERSATION</div>
+
+            <form asp-action="Start" method="post" id="start-conversation-form">
+                <div class="scope-option">
+                    <label class="scope-choice">
+                        <input type="radio"
+                               name="UseAllDocuments"
+                               value="true"
+                               checked
+                               class="form-check-input"
+                               data-scope-mode="all" />
+                        <span>
+                            <strong>All documents</strong>
+                            <small>Search all your processed documents</small>
+                        </span>
+                    </label>
+
+                    <label class="scope-choice">
+                        <input type="radio"
+                               name="UseAllDocuments"
+                               value="false"
+                               class="form-check-input"
+                               data-scope-mode="selected" />
+                        <span>
+                            <strong>Choose documents</strong>
+                            <small>Search only selected documents</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div id="document-selection" class="document-selection d-none">
+                    @if (Model.AvailableDocuments.Count == 0)
+                    {
+                        <p class="sidebar-empty">
+                            No processed documents available. Upload and process documents first.
+                        </p>
+                    }
+                    else
+                    {
+                        <div class="selection-heading">
+                            <span>SELECT DOCUMENTS</span>
+                            <span class="document-count">@Model.AvailableDocuments.Count</span>
+                        </div>
+
+                        <div class="selection-list">
+                            @foreach (var document in Model.AvailableDocuments)
+                            {
+                                <label class="document-choice">
+                                    <input type="checkbox"
+                                           name="SelectedDocumentIds"
+                                           value="@document.Id"
+                                           class="form-check-input document-checkbox" />
+
+                                    <span class="document-choice-info">
+                                        <strong title="@document.FileName">@document.FileName</strong>
+                                        <small>@document.TotalChunks chunks</small>
+                                    </span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 mt-2">
+                    + New conversation
+                </button>
+            </form>
+        </div>
+
+        <div class="conversation-heading">CONVERSATIONS</div>
+
+        <div class="conversation-list">
+            @if (Model.Conversations.Count == 0)
+            {
+                <p class="sidebar-empty">
+                    Start a conversation to ask about your documents.
+                </p>
+            }
+
+            @foreach (var conversation in Model.Conversations)
+            {
+                <a asp-action="Index"
+                   asp-route-id="@conversation.Id"
+                   class="conversation-link @(conversation.Id == Model.ActiveConversationId ? "active" : "")">
+                    <span>@conversation.Title</span>
+                    <small>@conversation.UpdatedAt.LocalDateTime.ToString("MMM d")</small>
+                </a>
+            }
+        </div>
+    </aside>
+
+    <section class="chat-main">
+
+        <div class="chat-title">
+            @if (Model.ActiveConversationId.HasValue)
+            {
+                <div>
+                    <div class="eyebrow">DOCUMENT Q&amp;A</div>
+                    <h1>@Model.ActiveConversationTitle</h1>
+
+                    <div class="active-document-scope">
+                        @if (Model.UseAllDocuments)
+                        {
+                            <span>Searching all processed documents</span>
+                        }
+                        else
+                        {
+                            <span>
+                                Searching @Model.SelectedDocumentIds.Count selected document(s)
+                            </span>
+                        }
+                    </div>
+                </div>
+
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                            data-bs-toggle="dropdown"
+                            type="button">
+                        Manage
+                    </button>
+
+                    <div class="dropdown-menu dropdown-menu-end p-3 manage-menu">
+                        <form asp-action="Rename"
+                              asp-route-id="@Model.ActiveConversationId"
+                              method="post">
+                            <label class="form-label small">Conversation title</label>
+                            <input name="Title"
+                                   maxlength="200"
+                                   value="@Model.ActiveConversationTitle"
+                                   class="form-control form-control-sm mb-2"
+                                   required />
+                            <button class="btn btn-sm btn-primary w-100">
+                                Save title
+                            </button>
+                        </form>
+
+                        <hr />
+
+                        <form asp-action="Delete"
+                              asp-route-id="@Model.ActiveConversationId"
+                              method="post"
+                              onsubmit="return confirm('Delete this conversation and its messages?');">
+                            <button class="btn btn-sm btn-outline-danger w-100">
+                                Delete conversation
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div>
+                    <div class="eyebrow">DOCUMENT Q&amp;A</div>
+                    <h1>Ask your documents.</h1>
+                    <p class="text-muted small mb-0">
+                        Choose your document scope and start a conversation.
+                    </p>
+                </div>
+            }
+        </div>
+
+        <div class="messages" id="messages">
+
+            @if (Model.Messages.Count == 0)
+            {
+                <div class="chat-empty">
+                    <span class="empty-icon">✦</span>
+                    <h2>Grounded answers start here</h2>
+                    <p>
+                        Ask a question once you have processed documents.
+                        DocuMind will retrieve supporting evidence before answering.
+                    </p>
+
+                    <div class="example-prompts">
+                        <span>Try asking:</span>
+                        <button type="button"
+                                data-example="What are the main points in my documents?">
+                            What are the main points?
+                        </button>
+                        <button type="button"
+                                data-example="Summarize the key obligations.">
+                            Summarize key obligations
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @foreach (var message in Model.Messages)
+            {
+                <article class="message @message.Role.ToString().ToLowerInvariant()">
+                    <div class="message-meta">
+                        @(message.Role == MessageRole.User ? "You" : "DocuMind AI")
+                        <span>@message.CreatedAt.LocalDateTime.ToString("h:mm tt")</span>
+                    </div>
+
+                    <div class="message-body">@message.Content</div>
+
+                    @if (message.Citations.Count > 0)
+                    {
+                        <div class="citations">
+                            @foreach (var citation in message.Citations)
+                            {
+                                <div class="citation-card">
+                                    <span class="citation-icon">↗</span>
+                                    <span>
+                                        <strong>@citation.DocumentName</strong>
+                                        <small>
+                                            @(citation.PageNumber.HasValue
+                                                ? $"Page {citation.PageNumber}"
+                                                : citation.SectionTitle ?? "Document source")
+                                        </small>
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+
+        @if (Model.ActiveConversationId.HasValue)
+        {
+            <form asp-action="Send"
+                  method="post"
+                  class="ask-form"
+                  id="ask-form"
+                  data-loading-form>
+
+                <input type="hidden"
+                       name="ConversationId"
+                       value="@Model.ActiveConversationId" />
+
+                <label class="visually-hidden" for="question">
+                    Ask a question about your documents
+                </label>
+
+                <textarea id="question"
+                          name="Question"
+                          class="form-control"
+                          rows="2"
+                          maxlength="4000"
+                          required
+                          placeholder="Ask a question about your documents..."></textarea>
+
+                <button class="btn btn-primary" type="submit">
+                    <span class="button-label">Send</span>
+                    <span class="button-loading d-none">Thinking...</span>
+                </button>
+            </form>
+        }
+    </section>
+</section>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const scopeRadios = document.querySelectorAll("[data-scope-mode]");
+            const selectionPanel = document.getElementById("document-selection");
+            const startForm = document.getElementById("start-conversation-form");
+
+            function updateDocumentSelection() {
+                const selectedMode = document.querySelector(
+                    "[data-scope-mode]:checked"
+                );
+
+                if (!selectedMode || !selectionPanel) {
+                    return;
+                }
+
+                const isSelectedMode = selectedMode.value === "false";
+
+                selectionPanel.classList.toggle("d-none", !isSelectedMode);
+            }
+
+            scopeRadios.forEach(function (radio) {
+                radio.addEventListener("change", updateDocumentSelection);
+            });
+
+            updateDocumentSelection();
+
+            if (startForm) {
+                startForm.addEventListener("submit", function (event) {
+                    const selectedMode = document.querySelector(
+                        "[data-scope-mode]:checked"
+                    );
+
+                    if (selectedMode && selectedMode.value === "false") {
+                        const checkedDocuments = document.querySelectorAll(
+                            ".document-checkbox:checked"
+                        );
+
+                        if (checkedDocuments.length === 0) {
+                            event.preventDefault();
+                            alert("Please select at least one processed document.");
+                        }
+                    }
+                });
+            }
+
+            document.querySelectorAll("[data-example]").forEach(function (button) {
+                button.addEventListener("click", function () {
+                    const question = document.getElementById("question");
+
+                    if (question) {
+                        question.value = button.dataset.example;
+                        question.focus();
+                    }
+                });
+            });
+        });
+    </script>
+}

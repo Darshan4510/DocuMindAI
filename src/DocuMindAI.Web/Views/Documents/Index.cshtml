@@ -1,0 +1,170 @@
+
+@model DocumentsViewModel
+
+@{
+    ViewData["Title"] = "Documents";
+    var maxMb = Model.UploadLimitBytes / (1024 * 1024);
+}
+
+<section class="page-heading">
+    <div>
+        <div class="eyebrow">KNOWLEDGE LIBRARY</div>
+        <h1>Your documents.</h1>
+        <p>Securely stored locally, then processed into evidence you can query.</p>
+    </div>
+</section>
+
+<section class="upload-card">
+    <form asp-action="Upload"
+          method="post"
+          enctype="multipart/form-data"
+          id="upload-form">
+
+        @Html.AntiForgeryToken()
+
+        <input id="file-input"
+               class="visually-hidden"
+               type="file"
+               name="file"
+               accept=".pdf,.docx,.txt" />
+
+        <label for="file-input"
+               class="drop-zone"
+               id="drop-zone">
+
+            <span class="upload-orb">↑</span>
+
+            <strong>Drop a document here, or browse</strong>
+
+            <span>PDF, DOCX, or TXT · maximum @maxMb MB</span>
+
+            <span class="chosen-file" id="chosen-file"></span>
+        </label>
+
+        <div class="d-flex justify-content-end mt-3">
+            <button type="submit"
+                    class="btn btn-primary"
+                    id="upload-button"
+                    disabled>
+                Upload &amp; process
+            </button>
+        </div>
+    </form>
+</section>
+
+<section class="panel documents-panel">
+
+    <div class="panel-title">
+        <div>
+            <h2>All documents</h2>
+
+            <p>
+                @Model.Documents.Count item@(Model.Documents.Count == 1 ? "" : "s")
+                in your private library.
+            </p>
+        </div>
+    </div>
+
+    @if (Model.Documents.Count == 0)
+    {
+        <div class="empty-state">
+            <span class="empty-icon">◇</span>
+
+            <h2>Your library is empty</h2>
+
+            <p>
+                Upload a document above. It will be processed locally
+                and made ready for cited questions.
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="document-table" role="table">
+
+            <div class="document-row table-head" role="row">
+                <span>Document</span>
+                <span>Status</span>
+                <span>Uploaded</span>
+                <span>Chunks</span>
+                <span aria-label="Actions"></span>
+            </div>
+
+            @foreach (var document in Model.Documents)
+            {
+                <div class="document-row" role="row">
+
+                    <div class="document-name">
+
+                        <span class="file-icon">
+                            @document.FileExtension.TrimStart('.').ToUpperInvariant()
+                        </span>
+
+                        <span>
+                            <strong>@document.OriginalFileName</strong>
+
+                            <small>
+                                @((document.FileSize / 1024d / 1024d).ToString("0.##")) MB
+                            </small>
+
+                            @if (!string.IsNullOrWhiteSpace(document.ProcessingError))
+                            {
+                                <small class="text-danger">
+                                    @document.ProcessingError
+                                </small>
+                            }
+                        </span>
+                    </div>
+
+                    <span>
+                        <span class="status-badge @document.ProcessingStatus.ToString().ToLowerInvariant()">
+                            @document.ProcessingStatus
+                        </span>
+                    </span>
+
+                    <span>
+                        @document.UploadedAt.LocalDateTime.ToString("MMM d, yyyy")
+                    </span>
+
+                    <span>
+                        @document.TotalChunks
+                    </span>
+
+                    <span class="row-actions">
+
+                        @if (document.ProcessingStatus == ProcessingStatus.Failed)
+                        {
+                            <form asp-action="Retry"
+                                  asp-route-id="@document.Id"
+                                  method="post">
+
+                                @Html.AntiForgeryToken()
+
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-secondary">
+                                    Retry
+                                </button>
+                            </form>
+                        }
+
+                        <form asp-action="Delete"
+                              asp-route-id="@document.Id"
+                              method="post"
+                              onsubmit="return confirm('Delete this document and all of its extracted chunks? This cannot be undone.');">
+
+                            @Html.AntiForgeryToken()
+
+                            <button type="submit"
+                                    class="btn btn-sm btn-link text-danger">
+                                Delete
+                            </button>
+                        </form>
+
+                    </span>
+                </div>
+            }
+
+        </div>
+    }
+
+</section>
