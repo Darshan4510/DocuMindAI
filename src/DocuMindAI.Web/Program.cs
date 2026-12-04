@@ -4,6 +4,7 @@ using DocuMindAI.Web.Models.Configuration;
 using DocuMindAI.Web.Models.Entities;
 using DocuMindAI.Web.Services;
 using Microsoft.AspNetCore.CookiePolicy;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -59,6 +60,14 @@ builder.Services
         "RAG configuration contains invalid limits or thresholds.")
     .ValidateOnStart();
 
+// Reject oversized multipart bodies before model binding/copying an upload. The
+// storage service repeats the limit check as its defense-in-depth boundary.
+var configuredUploadLimit = builder.Configuration.GetValue<long?>(
+    "Rag:UploadLimitBytes") ?? 15L * 1024 * 1024;
+
+builder.Services.Configure<FormOptions>(options =>
+    options.MultipartBodyLengthLimit = configuredUploadLimit);
+
 // ---------------------------------------------------------
 // 3. Database
 // ---------------------------------------------------------
@@ -104,8 +113,11 @@ builder.Services.ConfigureApplicationCookie(options =>
 
     options.Cookie.Name = ".DocuMindAI.Authentication";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy =
-        CookieSecurePolicy.Always;
+    // HTTPS is mandatory outside development. SameAsRequest keeps local HTTP
+    // launch profiles usable without sending a secure cookie over production HTTP.
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
 
     options.SlidingExpiration = true;

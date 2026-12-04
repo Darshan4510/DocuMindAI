@@ -1,8 +1,18 @@
+@using Markdig
+@using Ganss.Xss
+@using System.Text.RegularExpressions
 
 @model ChatViewModel
 
 @{
     ViewData["Title"] = "Ask AI";
+
+    var markdownPipeline = new MarkdownPipelineBuilder()
+        .UseAdvancedExtensions()
+        .DisableHtml()
+        .Build();
+
+    var htmlSanitizer = new HtmlSanitizer();
 }
 
 <section class="chat-layout">
@@ -175,7 +185,7 @@
             @if (Model.Messages.Count == 0)
             {
                 <div class="chat-empty">
-                    <span class="empty-icon">✦</span>
+                    <span class="empty-icon">âœ¦</span>
                     <h2>Grounded answers start here</h2>
                     <p>
                         Ask a question once you have processed documents.
@@ -204,7 +214,28 @@
                         <span>@message.CreatedAt.LocalDateTime.ToString("h:mm tt")</span>
                     </div>
 
-                    <div class="message-body">@message.Content</div>
+                    @{
+                        var renderedContent = message.Content ?? string.Empty;
+
+                        if (message.Role != MessageRole.User)
+                        {
+                            renderedContent = Regex.Replace(
+                                renderedContent,
+                                @"\\\*\s*",
+                                "\n- ").Trim();
+                        }
+                    }
+
+                    @if (message.Role == MessageRole.User)
+                    {
+                        <div class="message-body">@message.Content</div>
+                    }
+                    else
+                    {
+                        var markdownHtml = Markdown.ToHtml(renderedContent, markdownPipeline);
+                        var safeHtml = htmlSanitizer.Sanitize(markdownHtml);
+                        <div class="message-body markdown-content">@Html.Raw(safeHtml)</div>
+                    }
 
                     @if (message.Citations.Count > 0)
                     {
@@ -212,7 +243,7 @@
                             @foreach (var citation in message.Citations)
                             {
                                 <div class="citation-card">
-                                    <span class="citation-icon">↗</span>
+                                    <span class="citation-icon">â†—</span>
                                     <span>
                                         <strong>@citation.DocumentName</strong>
                                         <small>

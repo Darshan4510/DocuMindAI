@@ -107,7 +107,8 @@ public class OwnershipControllerTests
         Assert.Contains(messages, message => message.Role == MessageRole.User);
 
         var assistantMessage = Assert.Single(
-            messages.Where(message => message.Role == MessageRole.Assistant));
+            messages,
+            message => message.Role == MessageRole.Assistant);
 
         Assert.Contains("no longer available", assistantMessage.Content);
     }

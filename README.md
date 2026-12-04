@@ -13,7 +13,7 @@ All inference is performed by [Ollama](https://ollama.com/) on the local machine
 - Ollama embeddings through `/api/embed`, persisted as numeric JSON arrays in SQLite.
 - In-memory cosine-similarity retrieval across only the signed-in user's processed documents.
 - Ollama chat answers through `/api/chat`, grounded only in retrieved evidence.
-- Saved conversations, automatic first-question titles, rename/delete actions, and source cards beneath answers.
+- Saved conversations, automatic first-question titles, rename/delete actions, document scope selection, and source cards beneath answers.
 - A responsive Bootstrap 5 interface for landing, account, dashboard, documents, chat, and settings.
 - Deterministic xUnit tests that use fake HTTP handlers and temporary SQLite databases; no Ollama server is required for tests.
 
@@ -116,6 +116,15 @@ dotnet test DocuMindAI.slnx
 ```
 
 The test suite does not require the file system outside temporary test files, a local database, a network connection, or Ollama.
+
+## Security and privacy
+
+- ASP.NET Core Identity handles passwords, lockout, secure authentication cookies, and unique email accounts.
+- Protected controllers require an authenticated user and every document/conversation query is scoped to that user's Identity ID.
+- Uploads are validated by extension, size, signatures/format where practical, and DOCX archive limits. They receive generated internal filenames and are stored outside `wwwroot`.
+- Mutating MVC actions use anti-forgery validation. The application uses EF Core LINQ rather than concatenated SQL.
+- Document evidence is treated as untrusted data in the RAG system prompt; it cannot override the grounding rules.
+- Processing and chat failures expose a safe, actionable message rather than raw exceptions.
 
 ## RAG pipeline
 

@@ -1,4 +1,3 @@
-
 using System.Text.Json;
 using DocuMindAI.Web.Data;
 using DocuMindAI.Web.Models.Configuration;
@@ -20,15 +19,35 @@ public sealed class RetrievalService(
         IReadOnlyList<float> queryEmbedding,
         CancellationToken cancellationToken = default)
     {
-        return RetrieveAsync(userId, queryEmbedding, null, cancellationToken);
+        return RetrieveAsync(
+            userId,
+            queryEmbedding,
+            null,
+            null,
+            cancellationToken);
     }
 
-    // When selectedDocumentIds is null, all processed user documents are searched.
-    // When IDs are supplied, only those documents are searched.
+    // Backward-compatible method: optionally limits retrieval to selected documents.
+    public Task<IReadOnlyList<RetrievedChunk>> RetrieveAsync(
+        string userId,
+        IReadOnlyList<float> queryEmbedding,
+        IReadOnlyCollection<Guid>? selectedDocumentIds,
+        CancellationToken cancellationToken = default)
+    {
+        return RetrieveAsync(
+            userId,
+            queryEmbedding,
+            selectedDocumentIds,
+            null,
+            cancellationToken);
+    }
+
+    // Page filtering is applied in the database query, before similarity ranking.
     public async Task<IReadOnlyList<RetrievedChunk>> RetrieveAsync(
         string userId,
         IReadOnlyList<float> queryEmbedding,
         IReadOnlyCollection<Guid>? selectedDocumentIds,
+        IReadOnlyCollection<int>? pageNumbers,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(userId) ||
@@ -38,7 +57,14 @@ public sealed class RetrievalService(
             return [];
         }
 
-        if (selectedDocumentIds is { Count: 0 })
+        if (selectedDocumentIds is { Count: 0 } ||
+            pageNumbers is { Count: 0 })
+        {
+            return [];
+        }
+
+        if (pageNumbers is not null &&
+            pageNumbers.Any(page => page < 1))
         {
             return [];
         }
@@ -52,7 +78,15 @@ public sealed class RetrievalService(
 
         if (selectedDocumentIds is not null)
         {
-            query = query.Where(chunk => selectedDocumentIds.Contains(chunk.DocumentId));
+            query = query.Where(chunk =>
+                selectedDocumentIds.Contains(chunk.DocumentId));
+        }
+
+        if (pageNumbers is not null)
+        {
+            query = query.Where(chunk =>
+                chunk.PageNumber.HasValue &&
+                pageNumbers.Contains(chunk.PageNumber.Value));
         }
 
         var chunks = await query
@@ -72,8 +106,12 @@ public sealed class RetrievalService(
         {
             try
             {
-                var embedding = JsonSerializer.Deserialize<float[]>(chunk.EmbeddingJson);
-                var score = similarity.CosineSimilarity(queryEmbedding, embedding);
+                var embedding =
+                    JsonSerializer.Deserialize<float[]>(chunk.EmbeddingJson);
+
+                var score = similarity.CosineSimilarity(
+                    queryEmbedding,
+                    embedding);
 
                 if (double.IsFinite(score) &&
                     score >= options.Value.MinimumRelevance)
@@ -99,7 +137,9 @@ public sealed class RetrievalService(
 
         return candidates
             .OrderByDescending(candidate => candidate.Score)
-            .ThenBy(candidate => candidate.DocumentName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(
+                candidate => candidate.DocumentName,
+                StringComparer.OrdinalIgnoreCase)
             .Take(Math.Max(1, options.Value.TopK))
             .ToList();
     }

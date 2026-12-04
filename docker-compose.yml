@@ -1,0 +1,29 @@
+services:
+  documindai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: documindai
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Data Source=/app/Data/documind.db"
+      Ollama__BaseUrl: "http://host.docker.internal:11434/"
+      Ollama__ChatModel: "llama3.2:3b"
+      Ollama__EmbeddingModel: "nomic-embed-text"
+      Ollama__EmbeddingDimension: "768"
+      Ollama__TimeoutSeconds: "90"
+    volumes:
+      - documind-data:/app/Data
+      - documind-documents:/app/Storage/Documents
+      - documind-temp:/app/Storage/Temp
+      - documind-keys:/root/.aspnet/DataProtection-Keys
+
+volumes:
+  documind-data:
+  documind-documents:
+  documind-temp:
+  documind-keys:
